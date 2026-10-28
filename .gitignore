@@ -1,0 +1,16 @@
+# Dependencias
+/backend/vendor/
+/frontend/node_modules/
+
+# Artefactos de build y caché
+/frontend/.next/
+/frontend/next-env.d.ts
+/frontend/*.tsbuildinfo
+/backend/.phpunit.cache/
+
+# Entorno local
+.env
+
+# Respaldos
+*.sql.gz
+respaldo*.sql

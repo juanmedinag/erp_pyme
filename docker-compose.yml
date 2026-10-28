@@ -1,0 +1,109 @@
+# ERP Pyme - entorno local
+#   web: Next.js (puerto 3100)
+#   api: PHP + Apache (puerto 8100)
+#   db:  MySQL (puerto 3320)
+
+services:
+  db:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ERP_DB_ROOT_PASS:-rootpass}
+      MYSQL_DATABASE: ${ERP_DB_NAME:-erp_pyme}
+      MYSQL_USER: ${ERP_DB_USER:-erp_user}
+      MYSQL_PASSWORD: ${ERP_DB_PASS:-erp_pass}
+      TZ: America/Santiago
+    ports:
+      - "${ERP_DB_PUERTO:-3320}:3306"
+    volumes:
+      - erp-pyme-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${ERP_DB_ROOT_PASS:-rootpass}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/php/Dockerfile
+    ports:
+      - "${ERP_API_PUERTO:-8100}:80"
+    environment:
+      ERP_APP_ENV: local
+      ERP_DB_HOST: db
+      ERP_DB_PORT: 3306
+      ERP_DB_NAME: ${ERP_DB_NAME:-erp_pyme}
+      ERP_DB_USER: ${ERP_DB_USER:-erp_user}
+      ERP_DB_PASS: ${ERP_DB_PASS:-erp_pass}
+      ERP_DB_TIMEZONE: "-04:00"
+      ERP_TIMEZONE: America/Santiago
+      ERP_JWT_SECRET: ${ERP_JWT_SECRET:-clave-local-de-desarrollo-cambiar-en-despliegue}
+      ERP_CORS_ORIGINS: ${ERP_CORS_ORIGINS:-http://localhost:3100}
+      ERP_COOKIE_SEGURA: "0"
+      ERP_ADMIN_EMAIL: ${ERP_ADMIN_EMAIL:-admin@erppyme.cl}
+      ERP_ADMIN_PASSWORD: ${ERP_ADMIN_PASSWORD:-Inventario2026}
+      ERP_ADMIN_NOMBRE: ${ERP_ADMIN_NOMBRE:-Administrador}
+      ERP_OPCACHE_CONGELADO: ${ERP_OPCACHE_CONGELADO:-0}
+    volumes:
+      - ./backend:/var/www/html
+      - erp-pyme-vendor:/var/www/html/vendor
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - bash
+      - -lc
+      - |
+        composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+        override=/usr/local/etc/php/conf.d/zz-opcache-congelado.ini
+        if [ "$${ERP_OPCACHE_CONGELADO}" = "1" ]; then
+          echo 'opcache.validate_timestamps = 0' > "$${override}"
+        else
+          rm -f "$${override}"
+        fi
+        php scripts/instalar.php
+        exec apache2-foreground
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/salud') ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    ports:
+      - "${ERP_WEB_PUERTO:-3100}:3100"
+    environment:
+      # La usa el navegador, por eso es localhost y no el nombre del servicio.
+      NEXT_PUBLIC_API_URL: ${ERP_API_URL:-http://localhost:8100/api}
+      NEXT_TELEMETRY_DISABLED: "1"
+      ERP_WEB_MODO: ${ERP_WEB_MODO:-produccion}
+      # Necesario en Windows para que el modo desarrollo detecte cambios.
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - erp-pyme-node:/app/node_modules
+      - erp-pyme-next:/app/.next
+    depends_on:
+      - api
+    command:
+      - bash
+      - -lc
+      - |
+        npm install --no-audit --no-fund
+        if [ "$${ERP_WEB_MODO}" = "desarrollo" ]; then
+          exec npm run dev
+        fi
+        npm run build && exec npm run start
+
+volumes:
+  erp-pyme-db:
+  erp-pyme-vendor:
+  erp-pyme-node:
+  erp-pyme-next:
