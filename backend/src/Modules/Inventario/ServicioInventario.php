@@ -26,8 +26,7 @@ final class ServicioInventario
         $resumen = $this->bd->query(
             'SELECT COUNT(*)                                        AS total_productos,
                     SUM(activo = 1)                                 AS activos,
-                    SUM(activo = 1 AND punto_reorden > 0
-                        AND stock_actual <= punto_reorden)           AS por_reponer,
+                    SUM(faltante_reposicion IS NOT NULL)             AS por_reponer,
                     SUM(activo = 1 AND stock_actual = 0)             AS sin_stock,
                     COALESCE(SUM(CASE WHEN activo = 1
                         THEN stock_actual * precio_compra ELSE 0 END), 0) AS valor_inventario
@@ -35,6 +34,7 @@ final class ServicioInventario
         )->fetch();
 
         $categorias = (int) $this->bd->query('SELECT COUNT(*) FROM categoria')->fetchColumn();
+        $movimientos = new RepositorioMovimientos($this->bd);
 
         return [
             'totalProductos' => (int) $resumen['total_productos'],
@@ -43,14 +43,14 @@ final class ServicioInventario
             'productosSinStock' => (int) $resumen['sin_stock'],
             'valorInventario' => round((float) $resumen['valor_inventario'], 2),
             'totalCategorias' => $categorias,
-            'movimientos' => (new RepositorioMovimientos($this->bd))->resumenPorTipo(),
+            'movimientos' => $movimientos->resumenPorTipo(),
             'reposicion' => $this->reposicion(10),
-            'ultimosMovimientos' => $this->ultimosMovimientos(8),
+            'ultimosMovimientos' => $movimientos->ultimos(8),
         ];
     }
 
     /**
-     * Productos en o bajo el punto de reorden (vista v_reposicion).
+     * Obtiene primero los SKU ordenados por faltante, y luego su categoría.
      *
      * @return list<array<string,mixed>>
      */
@@ -58,11 +58,19 @@ final class ServicioInventario
     {
         $tope = max(1, min($limite, 500));
         $filas = $this->bd->query(
-            "SELECT id_producto, sku, nombre, unidad_medida, stock_actual,
-                    punto_reorden, faltante, id_categoria, categoria
-               FROM v_reposicion
-              ORDER BY faltante DESC, nombre
-              LIMIT {$tope}"
+            "SELECT p.id_producto, p.sku, p.nombre, p.unidad_medida, p.stock_actual,
+                    p.punto_reorden, p.faltante_reposicion AS faltante,
+                    c.id_categoria, c.nombre AS categoria
+               FROM (
+                    SELECT id_producto, sku, nombre, unidad_medida, stock_actual,
+                           punto_reorden, faltante_reposicion, id_categoria
+                      FROM producto
+                     WHERE faltante_reposicion IS NOT NULL
+                     ORDER BY faltante_reposicion DESC, nombre, id_producto
+                     LIMIT {$tope}
+               ) p
+               JOIN categoria c ON c.id_categoria = p.id_categoria
+              ORDER BY p.faltante_reposicion DESC, p.nombre, p.id_producto"
         )->fetchAll();
 
         return array_map(static fn (array $fila): array => [
@@ -78,10 +86,4 @@ final class ServicioInventario
         ], $filas);
     }
 
-    /** @return list<array<string,mixed>> */
-    private function ultimosMovimientos(int $limite): array
-    {
-        return (new RepositorioMovimientos($this->bd))
-            ->listar(null, '', '', '', '', 0, $limite)['filas'];
-    }
 }

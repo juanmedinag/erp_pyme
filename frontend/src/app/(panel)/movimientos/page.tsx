@@ -10,6 +10,7 @@ const TIPO: Record<TipoMovimiento, { texto: string; tono: "exito" | "peligro" | 
   ENTRADA: { texto: "Entrada", tono: "exito" },
   SALIDA: { texto: "Salida", tono: "peligro" },
   DEVOLUCION: { texto: "Devolución", tono: "info" },
+  AJUSTE: { texto: "Ajuste", tono: "info" },
 };
 
 export default function PaginaMovimientos() {
@@ -42,6 +43,17 @@ export default function PaginaMovimientos() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  // Desde Inicio se llega con ?nuevo=1 para abrir el formulario directamente.
+  // Se quita el parámetro para que al recargar no se vuelva a abrir.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("nuevo") === "1") {
+      setNuevo(true);
+      url.searchParams.delete("nuevo");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    }
+  }, []);
 
   if (errorCarga && !datos) return <Aviso>{errorCarga}</Aviso>;
   if (!datos) return <Cargando />;
@@ -88,6 +100,7 @@ export default function PaginaMovimientos() {
               <option value="ENTRADA">Entradas</option>
               <option value="SALIDA">Salidas</option>
               <option value="DEVOLUCION">Devoluciones</option>
+              <option value="AJUSTE">Ajustes</option>
             </select>
             <label className="flex items-center gap-1.5">
               Desde

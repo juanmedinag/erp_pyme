@@ -41,6 +41,10 @@ final class ControladorMovimientos
     public function crear(): void
     {
         $usuario = Sesion::exigirAutenticacion();
-        Respuesta::json($this->servicio->registrar(Peticion::actual()->cuerpo(), $usuario['id']), 201);
+        $cuerpo = Peticion::actual()->cuerpo();
+        if (is_string($cuerpo['tipo'] ?? null) && strtoupper(trim($cuerpo['tipo'])) === 'AJUSTE') {
+            Sesion::exigirAdministrador();
+        }
+        Respuesta::json($this->servicio->registrar($cuerpo, $usuario['id']), 201);
     }
 }

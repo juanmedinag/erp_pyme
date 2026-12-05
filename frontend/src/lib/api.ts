@@ -241,7 +241,7 @@ export interface Producto {
   actualizadoEn: string;
 }
 
-export type TipoMovimiento = "ENTRADA" | "SALIDA" | "DEVOLUCION";
+export type TipoMovimiento = "ENTRADA" | "SALIDA" | "DEVOLUCION" | "AJUSTE";
 
 export interface Movimiento {
   id: number;

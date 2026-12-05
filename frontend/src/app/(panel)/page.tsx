@@ -10,6 +10,7 @@ const TIPO: Record<TipoMovimiento, string> = {
   ENTRADA: "Entrada",
   SALIDA: "Salida",
   DEVOLUCION: "Devolución",
+  AJUSTE: "Ajuste",
 };
 
 export default function PaginaInicio() {
@@ -28,7 +29,7 @@ export default function PaginaInicio() {
   return (
     <>
       <Encabezado titulo="Inicio">
-        <Link href="/movimientos" className="boton boton-primario">Nuevo movimiento</Link>
+        <Link href="/movimientos?nuevo=1" className="boton boton-primario">Nuevo movimiento</Link>
       </Encabezado>
 
       {datos.totalProductos === 0 && (
@@ -50,7 +51,8 @@ export default function PaginaInicio() {
 
       <p className="mt-2 text-gray-600">
         Entradas: {numero(datos.movimientos.ENTRADA ?? 0)} | Salidas: {numero(datos.movimientos.SALIDA ?? 0)} |
-        Devoluciones: {numero(datos.movimientos.DEVOLUCION ?? 0)}
+        Devoluciones: {numero(datos.movimientos.DEVOLUCION ?? 0)}{" | "}
+        Ajustes: {numero(datos.movimientos.AJUSTE ?? 0)}
       </p>
 
       <h2 className="mb-2 mt-6 font-semibold">Por reponer</h2>
@@ -108,7 +110,7 @@ export default function PaginaInicio() {
                 <td>{m.sku}</td>
                 <td>{m.producto}</td>
                 <td>
-                  <Etiqueta tono={m.tipo === "SALIDA" ? "peligro" : m.tipo === "DEVOLUCION" ? "info" : "exito"}>
+                  <Etiqueta tono={m.tipo === "SALIDA" ? "peligro" : m.tipo === "ENTRADA" ? "exito" : "info"}>
                     {TIPO[m.tipo]}
                   </Etiqueta>
                 </td>

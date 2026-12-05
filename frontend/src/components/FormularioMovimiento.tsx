@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  almacen,
   api,
   ErrorApi,
   type MovimientoRegistrado,
@@ -45,6 +46,8 @@ export function FormularioMovimiento({
   }, [productoFijo]);
 
   const producto = productoFijo ?? productos.find((p) => String(p.id) === idProducto) ?? null;
+  const esAjuste = tipo === "AJUSTE";
+  const puedeAjustar = almacen.sesion()?.rol === "ADMINISTRADOR";
 
   async function enviar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -57,7 +60,9 @@ export function FormularioMovimiento({
         cuerpo: {
           idProducto: Number(idProducto),
           tipo,
-          cantidad: Number(cantidad || 0),
+          ...(esAjuste
+            ? { stockContado: cantidad === "" ? null : Number(cantidad), stockEsperado: producto?.stockActual ?? null }
+            : { cantidad: Number(cantidad || 0) }),
           motivo: motivo.trim() || null,
           referencia: referencia.trim() || null,
           precioUnitario: tipo === "ENTRADA" && precioUnitario !== "" ? Number(precioUnitario) : null,
@@ -137,16 +142,21 @@ export function FormularioMovimiento({
               id="mov-tipo"
               className="campo"
               value={tipo}
-              onChange={(e) => setTipo(e.target.value as TipoMovimiento)}
+              onChange={(e) => {
+                const siguiente = e.target.value as TipoMovimiento;
+                if (esAjuste || siguiente === "AJUSTE") setCantidad("");
+                setTipo(siguiente);
+              }}
             >
               <option value="ENTRADA">Entrada</option>
               <option value="SALIDA">Salida</option>
               <option value="DEVOLUCION">Devolución</option>
+              {puedeAjustar && <option value="AJUSTE">Ajuste por conteo</option>}
             </select>
           </div>
 
           <div>
-            <label htmlFor="mov-cantidad" className="etiqueta-campo">Cantidad</label>
+            <label htmlFor="mov-cantidad" className="etiqueta-campo">{esAjuste ? "Stock contado" : "Cantidad"}</label>
             <input
               id="mov-cantidad"
               className="campo"
@@ -156,7 +166,9 @@ export function FormularioMovimiento({
               value={cantidad}
               onChange={(e) => setCantidad(e.target.value)}
             />
-            {campos.cantidad && <p className="error-campo">{campos.cantidad}</p>}
+            {(campos.stockContado || campos.cantidad) && (
+              <p className="error-campo">{campos.stockContado || campos.cantidad}</p>
+            )}
           </div>
 
           {tipo === "ENTRADA" && (
@@ -175,7 +187,7 @@ export function FormularioMovimiento({
           )}
 
           <div className={tipo === "ENTRADA" ? "" : "sm:col-span-2"}>
-            <label htmlFor="mov-referencia" className="etiqueta-campo">Referencia</label>
+            <label htmlFor="mov-referencia" className="etiqueta-campo">{esAjuste ? "Referencia del conteo" : "Referencia"}</label>
             <input
               id="mov-referencia"
               className="campo"
@@ -183,6 +195,7 @@ export function FormularioMovimiento({
               value={referencia}
               onChange={(e) => setReferencia(e.target.value)}
             />
+            {campos.referencia && <p className="error-campo">{campos.referencia}</p>}
           </div>
 
           <div className="sm:col-span-2">

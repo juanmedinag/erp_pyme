@@ -15,7 +15,7 @@ use PDO;
  */
 final class ServicioMovimientos
 {
-    public const TIPOS = ['ENTRADA', 'SALIDA', 'DEVOLUCION'];
+    public const TIPOS = ['ENTRADA', 'SALIDA', 'DEVOLUCION', 'AJUSTE'];
 
     private PDO $bd;
     private RepositorioMovimientos $repositorio;
@@ -35,13 +35,19 @@ final class ServicioMovimientos
      */
     public function registrar(array $cuerpo, ?int $idUsuario): array
     {
-        $datos = (new Validador($cuerpo))
+        $validador = (new Validador($cuerpo))
             ->enteroPositivo('idProducto', 'El producto')
             ->opcion('tipo', self::TIPOS, 'El tipo de movimiento')
-            ->decimalMayorQueCero('cantidad', 'La cantidad')
             ->textoOpcional('motivo', 300, 'El motivo')
-            ->textoOpcional('referencia', 80, 'La referencia')
-            ->validar();
+            ->textoOpcional('referencia', 80, 'La referencia');
+        $ajuste = is_string($cuerpo['tipo'] ?? null) && strtoupper(trim($cuerpo['tipo'])) === 'AJUSTE';
+        if ($ajuste) {
+            $validador->decimalNoNegativo('stockContado', 'El stock contado')
+                ->decimalNoNegativo('stockEsperado', 'El stock de referencia');
+        } else {
+            $validador->decimalMayorQueCero('cantidad', 'La cantidad');
+        }
+        $datos = $validador->validar();
 
         $precioUnitario = null;
         if (isset($cuerpo['precioUnitario']) && $cuerpo['precioUnitario'] !== '' && $cuerpo['precioUnitario'] !== null) {
@@ -52,6 +58,12 @@ final class ServicioMovimientos
 
         if ($datos['tipo'] === 'SALIDA' && ($datos['motivo'] ?? null) === null) {
             throw ErrorValidacion::campo('motivo', 'Una salida debe indicar su motivo.');
+        }
+        if ($ajuste && ($datos['motivo'] ?? null) === null) {
+            throw ErrorValidacion::campo('motivo', 'Un ajuste debe indicar el motivo del conteo.');
+        }
+        if ($ajuste && ($datos['referencia'] ?? null) === null) {
+            throw ErrorValidacion::campo('referencia', 'Un ajuste debe indicar la referencia del conteo.');
         }
 
         $transaccionPropia = !$this->bd->inTransaction();
@@ -91,10 +103,21 @@ final class ServicioMovimientos
         }
 
         $stockAnterior = (float) $producto['stock_actual'];
-        $cantidad = (float) $datos['cantidad'];
         $tipo = (string) $datos['tipo'];
-
-        $stockPosterior = ReglaPuntoReorden::stockPosterior($tipo, $stockAnterior, $cantidad);
+        if ($tipo === 'AJUSTE') {
+            if ($stockAnterior !== (float) $datos['stockEsperado']) {
+                throw ErrorValidacion::campo('stockContado', 'El saldo cambió. Actualice la ficha y verifique el conteo.');
+            }
+            $stockPosterior = (float) $datos['stockContado'];
+            $cantidad = round(abs($stockPosterior - $stockAnterior), 3);
+            if ($cantidad === 0.0) {
+                throw ErrorValidacion::campo('stockContado', 'El conteo coincide con el saldo. No se requiere ajuste.');
+            }
+            $precioUnitario = null;
+        } else {
+            $cantidad = (float) $datos['cantidad'];
+            $stockPosterior = ReglaPuntoReorden::stockPosterior($tipo, $stockAnterior, $cantidad);
+        }
 
         if ($stockPosterior < 0) {
             throw ErrorValidacion::campo(

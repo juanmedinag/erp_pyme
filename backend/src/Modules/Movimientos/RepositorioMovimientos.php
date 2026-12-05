@@ -76,6 +76,22 @@ final class RepositorioMovimientos
                             JOIN producto p ON p.id_producto = m.id_producto
                             LEFT JOIN usuario u ON u.id_usuario = m.id_usuario';
 
+    /** @return list<array<string,mixed>> */
+    public function ultimos(int $limite): array
+    {
+        $limite = max(1, $limite);
+        $filas = $this->bd->query(
+            'SELECT ' . self::COLUMNAS
+            . " FROM (SELECT id_movimiento FROM movimiento_stock
+                        ORDER BY creado_en DESC, id_movimiento DESC LIMIT {$limite}) recientes
+                JOIN movimiento_stock m ON m.id_movimiento = recientes.id_movimiento
+                JOIN producto p ON p.id_producto = m.id_producto
+                LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
+                ORDER BY m.creado_en DESC, m.id_movimiento DESC"
+        )->fetchAll();
+        return array_map([$this, 'mapear'], $filas);
+    }
+
     /** @return array<string,mixed>|null */
     public function porId(int $id): ?array
     {
@@ -152,7 +168,7 @@ final class RepositorioMovimientos
             'SELECT tipo, COUNT(*) AS total FROM movimiento_stock GROUP BY tipo'
         )->fetchAll();
 
-        $resumen = ['ENTRADA' => 0, 'SALIDA' => 0, 'DEVOLUCION' => 0];
+        $resumen = ['ENTRADA' => 0, 'SALIDA' => 0, 'DEVOLUCION' => 0, 'AJUSTE' => 0];
         foreach ($filas as $fila) {
             $resumen[(string) $fila['tipo']] = (int) $fila['total'];
         }
@@ -174,8 +190,9 @@ final class RepositorioMovimientos
             'unidadMedida' => (string) $fila['unidad_medida'],
             'tipo' => $tipo,
             'cantidad' => $cantidad,
-            // cantidad con signo según el tipo
-            'efecto' => $tipo === 'SALIDA' ? -$cantidad : $cantidad,
+            'efecto' => $tipo === 'AJUSTE'
+                ? round((float) $fila['stock_posterior'] - (float) $fila['stock_anterior'], 3)
+                : ($tipo === 'SALIDA' ? -$cantidad : $cantidad),
             'stockAnterior' => (float) $fila['stock_anterior'],
             'stockPosterior' => (float) $fila['stock_posterior'],
             'precioUnitario' => $fila['precio_unitario'] === null ? null : (float) $fila['precio_unitario'],

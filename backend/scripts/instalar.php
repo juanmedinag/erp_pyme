@@ -60,20 +60,37 @@ if ($recrear) {
 $yaInstalado = $pdo->query("SHOW TABLES LIKE 'producto'")->fetchColumn() !== false;
 
 if ($yaInstalado) {
-    informar('El esquema ya está aplicado; se omiten las migraciones.');
+    $tipo = $pdo->query(
+        "SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'movimiento_stock' AND COLUMN_NAME = 'tipo'"
+    )->fetchColumn();
+    if (!is_string($tipo)) {
+        throw new RuntimeException('Falta la columna tipo de movimiento_stock.');
+    }
+
+    $migraciones = str_contains($tipo, "'AJUSTE'")
+        ? []
+        : [dirname(__DIR__) . '/database/migrations/002_ajuste_inventario.sql'];
+    $indiceReposicion = $pdo->query(
+        "SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'producto' AND INDEX_NAME = 'idx_producto_reposicion'"
+    )->fetchColumn();
+    if ($indiceReposicion === false) {
+        $migraciones[] = dirname(__DIR__) . '/database/migrations/003_indice_reposicion.sql';
+    }
 } else {
     $migraciones = glob(dirname(__DIR__) . '/database/migrations/*.sql') ?: [];
     sort($migraciones);
+}
 
-    foreach ($migraciones as $ruta) {
-        informar('Aplicando ' . basename($ruta));
-        $sql = file_get_contents($ruta);
-        if ($sql === false) {
-            fwrite(STDERR, 'No se pudo leer ' . $ruta . PHP_EOL);
-            exit(1);
-        }
-        $pdo->exec($sql);
+foreach ($migraciones as $ruta) {
+    informar('Aplicando ' . basename($ruta));
+    $sql = file_get_contents($ruta);
+    if ($sql === false) {
+        fwrite(STDERR, 'No se pudo leer ' . $ruta . PHP_EOL);
+        exit(1);
     }
+    $pdo->exec($sql);
 }
 
 // Usuario administrador

@@ -213,12 +213,16 @@ export function Modal({ titulo, alCerrar, children, ancho = "max-w-xl" }: {
   const [montado, setMontado] = useState(false);
 
   useEffect(() => setMontado(true), []);
+  // Aparte del efecto de Escape: alCerrar cambia en cada render y el foco se
+  // saldría del campo al escribir.
+  useEffect(() => {
+    if (montado) cerrarRef.current?.focus();
+  }, [montado]);
   useEffect(() => {
     if (!montado) return;
     const conEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") alCerrar();
     };
-    cerrarRef.current?.focus();
     window.addEventListener("keydown", conEscape);
     return () => window.removeEventListener("keydown", conEscape);
   }, [alCerrar, montado]);
