@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      ERP_OPCACHE_CONGELADO: "1"
+    volumes:
+      - ./backend/docker/apache/mpm_prefork_50.conf:/etc/apache2/mods-available/mpm_prefork.conf:ro
