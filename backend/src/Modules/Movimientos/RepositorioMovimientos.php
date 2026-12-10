@@ -165,7 +165,7 @@ final class RepositorioMovimientos
     public function resumenPorTipo(): array
     {
         $filas = $this->bd->query(
-            'SELECT tipo, COUNT(*) AS total FROM movimiento_stock GROUP BY tipo'
+            'SELECT tipo, total FROM conteo_movimientos_por_tipo'
         )->fetchAll();
 
         $resumen = ['ENTRADA' => 0, 'SALIDA' => 0, 'DEVOLUCION' => 0, 'AJUSTE' => 0];

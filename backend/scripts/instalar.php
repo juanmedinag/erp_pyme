@@ -12,6 +12,7 @@ declare(strict_types=1);
 use ErpPyme\Core\Config;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/instalar_rnf01.php';
 
 $recrear = in_array('--recrear', $argv, true);
 
@@ -51,7 +52,7 @@ if ($recrear) {
     informar('Descartando el esquema anterior.');
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
     $pdo->exec('DROP VIEW IF EXISTS v_reposicion');
-    foreach (['movimiento_stock', 'producto', 'categoria', 'usuario'] as $tabla) {
+    foreach (['movimiento_stock', 'conteo_movimientos_por_tipo', 'producto', 'categoria', 'usuario'] as $tabla) {
         $pdo->exec("DROP TABLE IF EXISTS {$tabla}");
     }
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -92,6 +93,8 @@ foreach ($migraciones as $ruta) {
     }
     $pdo->exec($sql);
 }
+
+instalarRnf01($pdo);
 
 // Usuario administrador
 $emailAdmin = mb_strtolower(Config::texto('ERP_ADMIN_EMAIL', 'admin@erppyme.cl'));

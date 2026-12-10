@@ -9,6 +9,7 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --log-bin-trust-function-creators=1
     environment:
       MYSQL_ROOT_PASSWORD: ${ERP_DB_ROOT_PASS:-rootpass}
       MYSQL_DATABASE: ${ERP_DB_NAME:-erp_pyme}
