@@ -1,0 +1,7 @@
+services:
+  api:
+    image: erp-tesis-pt01-api:latest
+    environment:
+      ERP_CORS_ORIGINS: http://127.0.0.1:18781
+    volumes:
+      - ${PILOTO_PERFIL_APACHE:?required}:/etc/apache2/mods-available/mpm_prefork.conf:ro

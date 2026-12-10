@@ -1,0 +1,45 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${QA_DB_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: erp_validacion
+      MYSQL_USER: qa_erp
+      MYSQL_PASSWORD: ${QA_DB_PASSWORD:?required}
+      TZ: America/Santiago
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    volumes:
+      - datos_ensayo:/var/lib/mysql
+  api:
+    ports:
+      - "127.0.0.1:${PT01_PORT:-18780}:80"
+    environment:
+      ERP_APP_ENV: local
+      ERP_DB_HOST: db
+      ERP_DB_PORT: 3306
+      ERP_DB_NAME: erp_validacion
+      ERP_DB_USER: qa_erp
+      ERP_DB_PASS: ${QA_DB_PASSWORD:?required}
+      ERP_DB_TIMEZONE: "-03:00"
+      ERP_TIMEZONE: America/Santiago
+      ERP_JWT_SECRET: ${QA_JWT_SECRET:?required}
+      ERP_ADMIN_EMAIL: admin@pt01.invalid
+      ERP_ADMIN_PASSWORD: ${QA_ADMIN_PASSWORD:?required}
+      ERP_ADMIN_NOMBRE: Administrador de ensayo
+      ERP_COOKIE_SEGURA: "0"
+    command: ["bash", "-lc", "php scripts/instalar.php && exec apache2-foreground"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/salud') ? 0 : 1);"]
+      interval: 3s
+      timeout: 4s
+      retries: 45
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos_ensayo:

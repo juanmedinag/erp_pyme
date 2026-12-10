@@ -1,0 +1,4 @@
+services:
+  api:
+    volumes:
+      - ${ERP_ENSAYO_MOVIMIENTOS:?required}:/var/www/html/src/Modules/Movimientos/RepositorioMovimientos.php:ro
